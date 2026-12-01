@@ -1,4 +1,3 @@
-using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Server.Hubs;
 using Server.Models;
@@ -22,28 +21,6 @@ builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(builder.Configurati
 builder.Services.AddSignalR();
 var clientOrigin = builder.Configuration["ClientOrigin"] ?? "http://localhost:5173";
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(clientOrigin).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
-builder.Services.AddRateLimiter(o =>
-{
-    o.AddPolicy("join", context => RateLimitPartition.GetFixedWindowLimiter
-    (
-        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 5,
-            Window = TimeSpan.FromMinutes(1)
-        }
-    ));
-    o.OnRejected = async (rejected, token) =>
-    {
-        rejected.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        await rejected.HttpContext.Response.WriteAsJsonAsync(new
-        {
-            success = false,
-            message = "Too many join attempts, try again in a minute"
-        }, token);
-    };
-});
-
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -67,36 +44,12 @@ using (var scope = app.Services.CreateScope())
             maxPlayers: 5,
             password: "banana"
         );
-        db.Rooms.AddRange(roomA, roomB);
-        await db.SaveChangesAsync();
+        roomA.AddPlayer("Player1", isLobbyLeader: true);
+        roomA.AddPlayer("Player2");
+        roomB.AddPlayer("Player3", isLobbyLeader: true);
+        roomB.AddPlayer("Player4");
 
-        db.Players.AddRange(
-            new Player
-            (
-                nickname: "Player1",
-                roomId: roomA.Id,
-                tenantId: roomA.TenantId,
-                isLobbyLeader: true
-            ),
-            new Player
-            (
-                nickname: "Player2",
-                roomId: roomA.Id,
-                tenantId: roomA.TenantId
-            ),
-            new Player
-            (
-                nickname: "Player3",
-                roomId: roomB.Id,
-                tenantId: roomB.TenantId,
-                isLobbyLeader: true
-            ),
-            new Player
-            (
-                nickname: "Player4",
-                roomId: roomB.Id,
-                tenantId: roomB.TenantId
-            ));
+        db.Rooms.AddRange(roomA, roomB);
         await db.SaveChangesAsync();
 
     }
@@ -112,7 +65,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
-app.UseRateLimiter();
 
 app.Use(async (context, next) =>
 {

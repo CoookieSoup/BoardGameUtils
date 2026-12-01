@@ -2,18 +2,28 @@ namespace Server.Models;
 
 public class ChatMessage
 {
-    public int Id { get; set; }
-    public int TenantId { get; set; }
-    public Tenant? Tenant { get; set; }
-    public string Text { get; set; } = "";
-    public DateTime SentAt { get; set; }
+    public int Id { get; private set; }
+    public int TenantId { get; private set; }
+    public Tenant? Tenant { get; private set; }
+    public string Text { get; private set; } = "";
+    public DateTime SentAt { get; private set; }
 
-    public int RoomId { get; set; }
-    public Room? Room { get; set; }
+    public int RoomId { get; private set; }
+    public Room? Room { get; private set; }
 
-    public int PlayerId { get; set; }
-    public Player? Player { get; set; }
+    public int PlayerId { get; private set; }
+    public Player? Player { get; private set; }
 
-    public int? RecipientId { get; set; }
-    public Player? Recipient { get; set; }
+    public int? RecipientId { get; private set; }
+    public Player? Recipient { get; private set; }
+
+    public ChatMessage(string text, DateTime sentAt, int playerId, int? recipientId, int roomId, int tenantId)
+    {
+        Text = text;
+        SentAt = sentAt;
+        PlayerId = playerId;
+        RecipientId = recipientId;
+        RoomId = roomId;
+        TenantId = tenantId;
+    }
 }

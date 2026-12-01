@@ -5,15 +5,15 @@ namespace Server.Models;
 public class Player
 {
     public int Id { get; set; }
-    public int TenantId { get; set; }
+    public int TenantId { get; private set; }
     public Tenant? Tenant { get; set; }
-    public string Nickname { get; set; } = "";
+    public string Nickname { get; private set; } = "";
 
     public string Token { get; private set; } = "";
-    public int RoomId { get; set; }
-    public Room? Room { get; set; }
+    public int RoomId { get; private set; }
+    public Room? Room { get; private set; }
     public bool IsLobbyLeader { get; private set; }
-    public List<PlayerObjective> Objectives { get; set; } = new();
+    public List<PlayerObjective> Objectives { get; private set; } = new();
 
     public Player(string nickname, int roomId, int tenantId, bool isLobbyLeader = false)
     {

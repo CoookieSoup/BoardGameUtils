@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using Server.Hubs;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +23,6 @@ public class RoomsController : ControllerBase
     }
 
     [HttpPost("{code}/join")]
-    [EnableRateLimiting("join")]
     public async Task<IActionResult> Join(string code, JoinRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.password))
@@ -77,58 +75,37 @@ public class RoomsController : ControllerBase
     [HttpPost("create")]
     public async Task<IActionResult> Create(CreateRequest req)
     {
-        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        var lobbyCode = new string(Enumerable.Range(0, 5)
-            .Select(_ => chars[Random.Shared.Next(chars.Length)]).ToArray());
-
         Room room;
         Player player;
         try
         {
             room = Room.Create(
-                code: lobbyCode,
                 gameType: "Nemesis",
                 maxPlayers: req.maxPlayerCount,
                 password: req.password
             );
-            player = new Player
-            (
-                nickname: req.name,
-                roomId: 0,
-                tenantId: 0,
-                isLobbyLeader: true
-            );
+            player = room.AddPlayer(req.name, isLobbyLeader: true);
         }
         catch (InvalidOperationException ex)
         {
             return ApiResponse.UserError(ex.Message);
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-
         try
         {
             _db.Rooms.Add(room);
             await _db.SaveChangesAsync();
 
-            player.RoomId = room.Id;
-            player.TenantId = room.TenantId;
-            _db.Players.Add(player);
-            await _db.SaveChangesAsync();
-
-            await transaction.CommitAsync();
-
             return ApiResponse.Success(new
             {
                 playerId = player.Id,
-                roomCode = lobbyCode,
+                roomCode = room.Code,
                 roomId = room.Id,
                 token = player.Token
             });
         }
         catch (Exception ex)
         {
-            await transaction.RollbackAsync();
             return ApiResponse.ServerError("Failed to create room", ex);
         }
     }
@@ -193,8 +170,7 @@ public class RoomsController : ControllerBase
                 return ApiResponse.UserError("Room not found");
             }
 
-            var isLeader = room.Players.Any(p => p.Id == _tenant.PlayerId && p.IsLobbyLeader);
-            if (!isLeader)
+            if (!room.IsLeader(_tenant.PlayerId))
             {
                 return ApiResponse.UserError("Only the lobby leader can start the game");
             }
@@ -234,8 +210,7 @@ public class RoomsController : ControllerBase
                 return ApiResponse.UserError("Room not found");
             }
 
-            var isLeader = room.Players.Any(p => p.Id == _tenant.PlayerId && p.IsLobbyLeader);
-            if (!isLeader)
+            if (!room.IsLeader(_tenant.PlayerId))
             {
                 return ApiResponse.UserError("Only the lobby leader can reveal objectives");
             }

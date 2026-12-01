@@ -35,26 +35,24 @@ public static class ObjectiveDealer
         for (int i = 0; i < players.Count; i++)
         {
             result.Add(new PlayerObjective
-            {
-                PlayerId = players[i].Id,
-                RoomId = room.Id,
-                TenantId = room.TenantId,
-
-                Title = coop[i].Title,
-                Type = coop[i].Type,
-                MinPlayers = coop[i].MinPlayers
-            });
+            (
+                title: coop[i].Title,
+                type: coop[i].Type,
+                minPlayers: coop[i].MinPlayers,
+                playerId: players[i].Id,
+                roomId: room.Id,
+                tenantId: room.TenantId
+            ));
 
             result.Add(new PlayerObjective
-            {
-                PlayerId = players[i].Id,
-                RoomId = room.Id,
-                TenantId = room.TenantId,
-
-                Title = selfish[i].Title,
-                Type = selfish[i].Type,
-                MinPlayers = selfish[i].MinPlayers
-            });
+            (
+                title: selfish[i].Title,
+                type: selfish[i].Type,
+                minPlayers: selfish[i].MinPlayers,
+                playerId: players[i].Id,
+                roomId: room.Id,
+                tenantId: room.TenantId
+            ));
         }
 
         Validate(room, result);

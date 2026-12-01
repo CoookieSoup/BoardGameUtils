@@ -5,24 +5,31 @@ public class Room
     private const int MinPlayerCount = 2;
     private const int MaxPlayerCount = 5;
     private const int MaxMessageLength = 500;
+    private const int CodeLength = 5;
+    private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public int TenantId { get; set; }
-    public Tenant? Tenant { get; set; }
+    public Tenant? Tenant { get; private set; }
     public int Id { get; set; }
     public string Code { get; private set; } = "";
 
     public string Password { get; private set; } = "";
-    public string GameType { get; set; } = "";
+    public string GameType { get; private set; } = "";
     public RoomState State { get; private set; } = RoomState.Lobby;
     public bool ObjectivesRevealed { get; private set; }
 
     public List<Player> Players { get; private set; } = new();
     public int MaxPlayers { get; private set; }
 
-    public List<PlayerObjective> Objectives { get; set; } = new();
-    public List<ChatMessage> Messages { get; set; } = new();
+    public List<PlayerObjective> Objectives { get; private set; } = new();
+    public List<ChatMessage> Messages { get; private set; } = new();
 
-    public Player AddPlayer(string nickname)
+    public bool IsLeader(int? playerId)
+    {
+        return Players.Any(p => p.Id == playerId && p.IsLobbyLeader);
+    }
+
+    public Player AddPlayer(string nickname, bool isLobbyLeader = false)
     {
         if (State != RoomState.Lobby)
         {
@@ -37,8 +44,12 @@ public class Room
         (
             nickname: nickname,
             roomId: Id,
-            tenantId: TenantId
-        );
+            tenantId: TenantId,
+            isLobbyLeader: isLobbyLeader
+        )
+        {
+            Tenant = Tenant
+        };
         Players.Add(player);
         return player;
     }
@@ -63,14 +74,14 @@ public class Room
         }
 
         var message = new ChatMessage
-        {
-            Text = text.Trim(),
-            SentAt = DateTime.UtcNow,
-            TenantId = TenantId,
-            RoomId = Id,
-            PlayerId = playerId,
-            RecipientId = recipientId
-        };
+        (
+            text: text.Trim(),
+            sentAt: DateTime.UtcNow,
+            playerId: playerId,
+            recipientId: recipientId,
+            roomId: Id,
+            tenantId: TenantId
+        );
         Messages.Add(message);
         return message;
     }
@@ -99,8 +110,10 @@ public class Room
         ObjectivesRevealed = true;
     }
 
-    public static Room Create(string code, string gameType, int maxPlayers, string password)
+    public static Room Create(string gameType, int maxPlayers, string password, string? code = null)
     {
+        code ??= GenerateCode();
+
         if (maxPlayers < MinPlayerCount || maxPlayers > MaxPlayerCount)
         {
             throw new InvalidOperationException($"Player count must be between {MinPlayerCount} and {MaxPlayerCount}");
@@ -120,6 +133,13 @@ public class Room
             Password = password,
             Tenant = new Tenant { Name = $"Room {code}" }
         };
+    }
+
+    private static string GenerateCode()
+    {
+        return new string(Enumerable.Range(0, CodeLength)
+            .Select(_ => CodeCharacters[Random.Shared.Next(CodeCharacters.Length)])
+            .ToArray());
     }
 
     private Room(string code, string gameType, int maxPlayers)

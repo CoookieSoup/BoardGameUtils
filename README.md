@@ -9,6 +9,7 @@ Architecture document: [docs/architektura.md](docs/architektura.md)
 | .NET SDK | 10.0.401 |
 | Node.js | 24.21.0 |
 | PostgreSQL | 18 (must be running) |
+| k6 | Only for the load test |
 
 ## Setup
 
@@ -53,15 +54,70 @@ The client opens at http://localhost:5173 and the API at http://localhost:5018. 
 | `CLIENT_ORIGIN` | server | Allowed CORS origin (`ClientOrigin`) |
 | `API_URL` | client | API address baked into the client build (`VITE_API_URL`) |
 
+## Deploy to Render
+
+The live system runs on Render as three services. Render redeploys the server and the client automatically after every push to `main`. The server applies migrations and seeds the sample data on startup, so the database needs no manual setup.
+
+| Service | Live URL |
+|---|---|
+| Server | https://boardgameutils.onrender.com |
+| Client | https://boardgameutils-1.onrender.com |
+
+To set it up in a new Render account:
+
+1. **Database.** Create a **Postgres** service. From its info page, take the host, port, database, user and password.
+2. **Server.** Create a **Web Service** from this GitHub repository:
+   - Language: Docker
+   - Root directory: `BoardgameUtils/server` (Render then uses [server/Dockerfile](BoardgameUtils/server/Dockerfile))
+   - Environment variables:
+
+     | Variable | Value |
+     |---|---|
+     | `ConnectionStrings__Default` | `Host=HOST;Port=5432;Database=DATABASE;Username=USER;Password=PASSWORD` built from step 1 |
+     | `ClientOrigin` | The client's URL from step 3, with no trailing `/` |
+     | `PORT` | `8080` |
+
+3. **Client.** Create a **Static Site** from the same repository:
+   - Root directory: `BoardgameUtils/client`
+   - Build command: `npm install && npm run build`
+   - Publish directory: `dist`
+   - Environment variable `VITE_API_URL`: the server's URL from step 2
+   - Under **Redirects/Rewrites**, add a rule with source `/*`, destination `/index.html` and action **Rewrite**, so that direct links and page refreshes work.
+4. After setting `ClientOrigin` on the server, redeploy it. After changing `VITE_API_URL`, redeploy the client, because the value is built into the client.
+
 ## Tests
 
 ```
 npm test
 ```
 
-## Reliability trial
+## Load test
 
-The quality attribute is reliability: objectives must always be dealt by the rules. It is checked by the `Deal_` tests that `npm test` runs. The latest results are in [docs/reliability-results.txt](docs/reliability-results.txt).
+The load test uses [k6](https://k6.io/). Each simulated room goes through the main scenario: the leader creates the room, a second player joins, the leader sends a message and starts the game, and both players load their objectives and choose one. Every response is checked, including that each player gets one cooperative and one selfish objective. It runs 1,000 rooms at the same time. A run passes when no request fails, every check passes and 95% of requests finish within 3 seconds.
+
+Start the app first, then run the test from the `BoardgameUtils` folder in a second terminal. To try another number of rooms, add `-- -e ROOMS=500`.
+
+| App started with | Test command | Needs |
+|---|---|---|
+| `docker compose up --build` | `npm run loadtest:docker` | Docker Desktop |
+| `npm start` | `npm run loadtest` | k6 (`winget install k6 --source winget`) |
+| Render (deployed) | `npm run loadtest -- -e API_URL=https://boardgameutils.onrender.com -e ROOMS=50` | k6 |
+
+Results from Docker on an Intel i7-7700HQ with 16 GB RAM, with the server and k6 on the same machine:
+
+| Rooms at once | Requests | Failed | Checks passed | Median | p95 | Requests per second |
+|---|---|---|---|---|---|---|
+| 100 | 800 | 0% | 100% | 77 ms | 139 ms | ~1,070 |
+| 500 | 4,000 | 0% | 100% | 442 ms | 610 ms | ~1,100 |
+| 1,000 | 8,000 | 0% | 100% | 915 ms | 1.19 s | ~1,080 |
+| 2,000 | 16,000 | 0% | 100% | 2.09 s | 2.72 s | ~950 |
+| 5,000 | 40,000 | 0% | 100% | 6.17 s | 7.34 s | ~830 |
+
+The server handles about 1,000 requests per second. More rooms do not cause errors, but requests wait longer. Run k6 inside Docker as above: when it runs on Windows against Docker's published port, Docker Desktop refuses some connections when hundreds open at once.
+
+## Objective dealing trial
+
+Objectives must always be dealt by the rules. This is checked by the `Deal_` tests that `npm test` runs. The latest results are in [docs/reliability-results.txt](docs/reliability-results.txt).
 
 | Success criterion | Trial | Latest result |
 |---|---|---|
