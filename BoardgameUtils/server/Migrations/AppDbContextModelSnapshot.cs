@@ -92,6 +92,8 @@ namespace Server.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("Token");
+
                     b.ToTable("Players");
                 });
 
@@ -169,6 +171,8 @@ namespace Server.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Code");
 
                     b.HasIndex("TenantId");
 

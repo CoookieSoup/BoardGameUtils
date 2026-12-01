@@ -22,5 +22,8 @@ public class AppDbContext : DbContext
         b.Entity<Player>().HasQueryFilter(p => p.TenantId == _tenant.TenantId);
         b.Entity<PlayerObjective>().HasQueryFilter(o => o.TenantId == _tenant.TenantId);
         b.Entity<ChatMessage>().HasQueryFilter(m => m.TenantId == _tenant.TenantId);
+
+        b.Entity<Player>().HasIndex(p => p.Token);
+        b.Entity<Room>().HasIndex(r => r.Code);
     }
 }
