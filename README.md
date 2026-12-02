@@ -73,7 +73,7 @@ To set it up in a new Render account:
 
      | Variable | Value |
      |---|---|
-     | `ConnectionStrings__Default` | `Host=HOST;Port=5432;Database=DATABASE;Username=USER;Password=PASSWORD` built from step 1 |
+     | `ConnectionStrings__Default` | `Host=HOST;Port=5432;Database=DATABASE;Username=USER;Password=PASSWORD;Maximum Pool Size=20` built from step 1. The pool limit keeps the server from opening too many database connections at once under load |
      | `ClientOrigin` | The client's URL from step 3, with no trailing `/` |
      | `PORT` | `8080` |
 
@@ -91,17 +91,24 @@ To set it up in a new Render account:
 npm test
 ```
 
-## Load test
+## Quality attribute: performance
 
-The load test uses [k6](https://k6.io/). Each simulated room goes through the main scenario: the leader creates the room, a second player joins, the leader sends a message and starts the game, and both players load their objectives and choose one. Every response is checked, including that each player gets one cooperative and one selfish objective. It runs 1,000 rooms at the same time. A run passes when no request fails, every check passes and 95% of requests finish within 3 seconds.
+The load test uses [k6](https://k6.io/). Each simulated room goes through the main scenario: the leader creates the room, a second player joins, the leader sends a message and starts the game, and both players load their objectives and choose one. Every response is checked, including that each player gets one cooperative and one selfish objective. A run passes when no request fails, every check passes and 95% of requests finish within 3 seconds.
 
-Start the app first, then run the test from the `BoardgameUtils` folder in a second terminal. To try another number of rooms, add `-- -e ROOMS=500`.
+The main test runs against the deployed system on Render's free plan with 50 rooms at the same time. Install k6 (`winget install k6 --source winget`), then from the `BoardgameUtils` folder run:
+
+```
+npm run loadtest
+```
+
+Run it once first to wake the server up, and use the result of the second run. The free plan sleeps when idle, so the first run is much slower. Latest result: 0 of 400 requests failed, every check passed, p95 1.79–2.2 s.
+
+The same test can run against your own machine with 1,000 rooms. Start the app first, then run the test in a second terminal:
 
 | App started with | Test command | Needs |
 |---|---|---|
+| `npm start` | `npm run loadtest:local` | k6 |
 | `docker compose up --build` | `npm run loadtest:docker` | Docker Desktop |
-| `npm start` | `npm run loadtest` | k6 (`winget install k6 --source winget`) |
-| Render (deployed) | `npm run loadtest -- -e API_URL=https://boardgameutils.onrender.com -e ROOMS=50` | k6 |
 
 Results from Docker on an Intel i7-7700HQ with 16 GB RAM, with the server and k6 on the same machine:
 
@@ -136,8 +143,8 @@ Each room is its own organisation. When a player joins or creates a room, the se
 
 | Organisation | Tenant ID | Room code | Password | Players |
 |---|---|---|---|---|
-| Room AAAAAA | 1 | `AAAAAA` | `apple` | Player1, Player2 |
-| Room BBBBBB | 2 | `BBBBBB` | `banana` | Player3, Player4 |
+| Room AAAAA | 1 | `AAAAA` | `apple` | Player1, Player2 |
+| Room BBBBB | 2 | `BBBBB` | `banana` | Player3, Player4 |
 
 ## Demo
 
@@ -159,27 +166,27 @@ Each room is its own organisation. When a player joins or creates a room, the se
 
 Run these in Git Bash and replace `TOKEN` with the token from step 1.
 
-1. Join room `AAAAAA` as a new player and keep the token from the response:
+1. Join room `AAAAA` as a new player and keep the token from the response:
 
    ```
-   curl -X POST http://localhost:5018/api/rooms/AAAAAA/join -H "Content-Type: application/json" -d "{\"name\":\"Tester\",\"password\":\"apple\"}"
+   curl -X POST http://localhost:5018/api/rooms/AAAAA/join -H "Content-Type: application/json" -d "{\"name\":\"Tester\",\"password\":\"apple\"}"
    ```
 
 2. Read your own room with that token. This works and lists the players:
 
    ```
-   curl -H "Authorization: Bearer TOKEN" http://localhost:5018/api/rooms/AAAAAA/getPlayerInfo
+   curl -H "Authorization: Bearer TOKEN" http://localhost:5018/api/rooms/AAAAA/getPlayerInfo
    ```
 
-3. Read room `BBBBBB` with the same token. You get `"Room not found"`, because it belongs to another organisation:
+3. Read room `BBBBB` with the same token. You get `"Room not found"`, because it belongs to another organisation:
 
    ```
-   curl -H "Authorization: Bearer TOKEN" http://localhost:5018/api/rooms/BBBBBB/getPlayerInfo
+   curl -H "Authorization: Bearer TOKEN" http://localhost:5018/api/rooms/BBBBB/getPlayerInfo
    ```
 
-4. Try to change room `BBBBBB` with the same token by sending a message and starting its game. Both return `"Room not found"` and nothing changes in room `BBBBBB`:
+4. Try to change room `BBBBB` with the same token by sending a message and starting its game. Both return `"Room not found"` and nothing changes in room `BBBBB`:
 
    ```
-   curl -X POST -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" -d "{\"text\":\"hi\"}" http://localhost:5018/api/rooms/BBBBBB/messages
-   curl -X POST -H "Authorization: Bearer TOKEN" http://localhost:5018/api/rooms/BBBBBB/start
+   curl -X POST -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" -d "{\"text\":\"hi\"}" http://localhost:5018/api/rooms/BBBBB/messages
+   curl -X POST -H "Authorization: Bearer TOKEN" http://localhost:5018/api/rooms/BBBBB/start
    ```

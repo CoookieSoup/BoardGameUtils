@@ -6,7 +6,8 @@
   "scripts": {
     "test": "dotnet test Server.Tests",
     "loadtest": "k6 run loadtest/rooms.js",
-    "loadtest:docker": "docker run --rm -i --network boardgameutils_default grafana/k6 run -e API_URL=http://server:8080 - < loadtest/rooms.js",
+    "loadtest:local": "k6 run -e API_URL=http://localhost:5018 -e ROOMS=1000 loadtest/rooms.js",
+    "loadtest:docker": "docker run --rm -i --network boardgameutils_default grafana/k6 run -e API_URL=http://server:8080 -e ROOMS=1000 - < loadtest/rooms.js",
     "start": "concurrently \"cd server && dotnet watch run\" \"cd client && npm run dev -- --open\""
   },
   "repository": {

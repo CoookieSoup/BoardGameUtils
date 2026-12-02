@@ -32,14 +32,14 @@ using (var scope = app.Services.CreateScope())
     {
         var roomA = Room.Create
         (
-            code: "AAAAAA",
+            code: "AAAAA",
             gameType: "Nemesis",
             maxPlayers: 5,
             password: "apple"
         );
         var roomB = Room.Create
         (
-            code: "BBBBBB",
+            code: "BBBBB",
             gameType: "Nemesis",
             maxPlayers: 5,
             password: "banana"

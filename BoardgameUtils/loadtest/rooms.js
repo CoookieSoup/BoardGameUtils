@@ -1,8 +1,8 @@
 import http from "k6/http";
 import { check } from "k6";
 
-const API = __ENV.API_URL || "http://localhost:5018";
-const ROOMS = Number(__ENV.ROOMS || 1000);
+const API = __ENV.API_URL || "https://boardgameutils.onrender.com";
+const ROOMS = Number(__ENV.ROOMS || 50);
 
 export const options = {
     vus: ROOMS,
